@@ -27,6 +27,43 @@
     .custom-scrollbar::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
+    #celebrations {
+      position: fixed;
+      z-index: 60;
+      top: clamp(4.5rem, 13dvh, 8rem);
+      inset-inline: 0;
+      display: grid;
+      justify-items: center;
+      gap: .4rem;
+      pointer-events: none;
+      overflow: clip;
+      overflow-clip-margin: 85px;
+    }
+    .quiz-celebration {
+      position: relative;
+      max-width: calc(100vw - 2rem);
+      color: var(--celebration-color);
+      text-align: center;
+    }
+    .quiz-celebration-badge {
+      position: relative;
+      z-index: 1;
+      display: block;
+      padding: .42rem .9rem;
+      border: 2px solid currentColor;
+      border-radius: 1.2rem;
+      background: white;
+      font-size: 1rem;
+      font-weight: 700;
+      box-shadow: 0 3px 12px rgb(15 23 42 / .14);
+    }
+    .quiz-celebration-particle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      font-size: 1.25rem;
+      line-height: 1;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 h-[100dvh] overflow-hidden flex flex-col select-none">
@@ -379,10 +416,14 @@
     </div>
   </div>
 
+  <div id="celebrations" aria-hidden="true"></div>
+  <p id="celebrationStatus" class="sr-only" role="status" aria-atomic="true"></p>
+
   {% include update-dialog.html %}
   <script src="site-updates.js?v={{ site.github.build_revision }}" defer></script>
   <script src="louisiana-purchase.js?v={{ site.github.build_revision }}"></script>
   <script src="winn-dixie.js?v={{ site.github.build_revision }}"></script>
+  <script src="quiz-celebrations.js?v={{ site.github.build_revision }}"></script>
   <script>
     const GEOGRAPHY_QUESTIONS = [
       // Part 1: North America, Equator, and Prime Meridian (1 - 25)
@@ -1403,6 +1444,7 @@
       return {
         currentIndex: 0,
         answers: {},
+        streak: 0,
         questionOrder: generateShuffledOrder(),
         activeView: "dashboard"
       };
@@ -1523,6 +1565,9 @@
               state = {
                 currentIndex: parsed.currentIndex,
                 answers: parsed.answers,
+                streak: Number.isInteger(parsed.streak) && parsed.streak >= 0
+                  ? Math.min(parsed.streak, Object.keys(parsed.answers).length)
+                  : 0,
                 questionOrder,
                 activeView: "dashboard"
               };
@@ -1586,6 +1631,7 @@
     }
 
     function setView(viewName) {
+      quizCelebrations.clear();
       state.activeView = viewName;
       saveActiveState();
       renderAll();
@@ -1891,17 +1937,23 @@
       const idx = state.currentIndex;
       if (state.answers[idx] !== undefined) return;
 
+      const question = getQuestionAt(idx);
+      const isCorrect = optIdx === question.correct;
       state.answers[idx] = optIdx;
+      state.streak = isCorrect ? state.streak + 1 : 0;
       saveActiveState();
       renderAll();
 
-      if (getQuestionAt(idx).feedback) {
+      const metrics = calculateCurrentMetrics();
+      if (isCorrect) quizCelebrations.show(metrics.correctCount, state.streak);
+      else quizCelebrations.clear();
+
+      if (question.feedback) {
         document.getElementById("rationaleBox").scrollIntoView({ block: "start" });
         return;
       }
 
       // The geography quiz opens the completion dialog automatically.
-      const metrics = calculateCurrentMetrics();
       if (metrics.takenCount === metrics.totalQuestions) {
         openSubmitModal(true);
       }
@@ -1965,6 +2017,7 @@
 
       // Reset active attempt with a freshly randomized question order and switch to dashboard
       state = freshAttempt();
+      quizCelebrations.clear();
       saveActiveState();
       closeSubmitModal();
       renderAll();
@@ -2080,9 +2133,7 @@
         "Reset Current Attempt?",
         "Reset your current in-progress answers and reshuffle the quiz without recording a score?",
         () => {
-          state.currentIndex = 0;
-          state.answers = {};
-          state.questionOrder = generateShuffledOrder();
+          state = freshAttempt();
           saveActiveState();
           renderAll();
         }
