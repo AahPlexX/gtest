@@ -143,6 +143,34 @@
       </div>
     </details>
 
+    <details id="flashcardStudy" class="hidden shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <summary class="cursor-pointer text-sm font-bold text-indigo-700">Flashcards for Chapters 10–14</summary>
+      <div class="mt-3 space-y-3 text-sm text-slate-700">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <label for="flashcardChapter" class="font-semibold">Chapter</label>
+            <select id="flashcardChapter" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5">
+              <option value="">All chapters</option>
+            </select>
+          </div>
+          <p id="flashcardPosition" class="text-slate-600" aria-live="polite"></p>
+        </div>
+        <div class="space-y-3 rounded-lg bg-indigo-50 p-4">
+          <p id="flashcardPrompt" class="font-semibold text-slate-900" aria-live="polite"></p>
+          <div id="flashcardAnswer" class="hidden space-y-1">
+            <p id="flashcardAnswerText" class="font-bold text-indigo-900"></p>
+            <p id="flashcardReason"></p>
+          </div>
+          <button id="flashcardReveal" type="button" aria-controls="flashcardAnswer" aria-expanded="false" class="rounded-lg bg-indigo-600 px-3 py-2 font-semibold text-white hover:bg-indigo-700">Show answer</button>
+        </div>
+        <div class="flex justify-between gap-2">
+          <button id="flashcardPrevious" type="button" class="rounded-lg border border-slate-300 px-3 py-2 font-semibold disabled:opacity-40">Previous card</button>
+          <button id="flashcardNext" type="button" class="rounded-lg border border-slate-300 px-3 py-2 font-semibold disabled:opacity-40">Next card</button>
+        </div>
+        <p class="text-xs text-slate-600">Based on Kate DiCamillo’s <cite>Because of Winn-Dixie</cite>, Chapters 10–14.</p>
+      </div>
+    </details>
+
     <!-- Current Session Progress Overview (Always 3 columns even on mobile to save vertical space) -->
     <div class="grid grid-cols-3 gap-2 sm:gap-4 shrink-0">
       <div class="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-2xs flex items-center justify-between">
@@ -193,7 +221,7 @@
 
   <!-- VIEW 2: Standalone Focused Quiz View - Fits 100% within viewport with zero page scroll -->
   <div id="quizStandaloneView" class="hidden max-w-3xl mx-auto w-full px-3 sm:px-6 py-2.5 sm:py-4 flex-1 flex flex-col gap-2.5 sm:gap-3 min-h-0 overflow-hidden relative">
-    
+
     <!-- Top Focus Bar: Progress & Quick Jump Drawer Trigger -->
     <div class="bg-white rounded-xl sm:rounded-2xl border border-slate-200 px-3 py-2 sm:p-3 shadow-2xs shrink-0 flex flex-col gap-2 relative z-20">
       <div class="flex items-center justify-between gap-2">
@@ -354,6 +382,7 @@
   {% include update-dialog.html %}
   <script src="site-updates.js?v={{ site.github.build_revision }}" defer></script>
   <script src="louisiana-purchase.js?v={{ site.github.build_revision }}"></script>
+  <script src="winn-dixie.js?v={{ site.github.build_revision }}"></script>
   <script>
     const GEOGRAPHY_QUESTIONS = [
       // Part 1: North America, Equator, and Prime Meridian (1 - 25)
@@ -1352,6 +1381,17 @@
         parts: LOUISIANA_PURCHASE_PARTS,
         stateKey: "louisiana_purchase_quiz_active_state_v1",
         historyKey: "louisiana_purchase_quiz_score_history_v1"
+      },
+      "winn-dixie": {
+        initials: "WD",
+        header: "Because of Winn-Dixie",
+        subtitle: "Chapters 10–14",
+        title: "Because of Winn-Dixie · Chapters 10–14",
+        questions: WINN_DIXIE_QUESTIONS,
+        parts: WINN_DIXIE_PARTS,
+        partLabel: "Chapter",
+        stateKey: "winn_dixie_10_14_active_state_v1",
+        historyKey: "winn_dixie_10_14_score_history_v1"
       }
     };
     let topic;
@@ -1383,8 +1423,64 @@
       const isChapter = id === "louisiana-purchase";
       document.getElementById("chapterSources").classList.toggle("hidden", !isChapter);
       document.getElementById("chapterStudyGuide").classList.toggle("hidden", !isChapter);
+      if (id === "winn-dixie") setupFlashcards();
       document.getElementById("navigatorDrawer").classList.add("hidden");
       renderAll();
+    }
+
+    function setupFlashcards() {
+      const study = document.getElementById("flashcardStudy");
+      const chapter = document.getElementById("flashcardChapter");
+      const position = document.getElementById("flashcardPosition");
+      const prompt = document.getElementById("flashcardPrompt");
+      const answer = document.getElementById("flashcardAnswer");
+      const answerText = document.getElementById("flashcardAnswerText");
+      const reason = document.getElementById("flashcardReason");
+      const reveal = document.getElementById("flashcardReveal");
+      const previous = document.getElementById("flashcardPrevious");
+      const next = document.getElementById("flashcardNext");
+      let cards = topic.questions;
+      let index = 0;
+
+      function setAnswerVisible(visible) {
+        answer.classList.toggle("hidden", !visible);
+        reveal.setAttribute("aria-expanded", String(visible));
+        reveal.textContent = visible ? "Hide answer" : "Show answer";
+      }
+
+      function renderCard() {
+        const card = cards[index];
+        position.textContent = `Chapter ${card.part} · Card ${index + 1} of ${cards.length}`;
+        prompt.textContent = card.q;
+        answerText.textContent = card.options[card.correct];
+        reason.textContent = card.feedback[card.correct];
+        setAnswerVisible(false);
+        previous.disabled = index === 0;
+        next.disabled = index === cards.length - 1;
+      }
+
+      for (const part of topic.parts) {
+        chapter.add(new Option(`Chapter ${part.id}`, part.id));
+      }
+      chapter.addEventListener("change", () => {
+        cards = chapter.value
+          ? topic.questions.filter(card => card.part === Number(chapter.value))
+          : topic.questions;
+        index = 0;
+        renderCard();
+      });
+      reveal.addEventListener("click", () => setAnswerVisible(answer.classList.contains("hidden")));
+      previous.addEventListener("click", () => {
+        index--;
+        renderCard();
+      });
+      next.addEventListener("click", () => {
+        index++;
+        renderCard();
+      });
+
+      renderCard();
+      study.classList.remove("hidden");
     }
 
     function generateShuffledOrder() {
@@ -1632,8 +1728,9 @@
       const userAns = state.answers[idx];
       const hasAnswered = userAns !== undefined;
 
-      document.getElementById("partBadge").textContent = `Part ${item.part}`;
-      document.getElementById("partTitle").textContent = item.partName.replace(`Part ${item.part}: `, "");
+      const partHeading = `${topic.partLabel || "Part"} ${item.part}`;
+      document.getElementById("partBadge").textContent = partHeading;
+      document.getElementById("partTitle").textContent = item.partName.replace(`${partHeading}: `, "");
       document.getElementById("questionCounterText").textContent = `${idx + 1} / ${topic.questions.length}`;
       const questionText = document.getElementById("questionText");
       const questionLabel = `${idx + 1}. ${item.q}`;
