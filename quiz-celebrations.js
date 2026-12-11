@@ -2,7 +2,11 @@ const quizCelebrations = (() => {
   const layer = document.getElementById("celebrations");
   const status = document.getElementById("celebrationStatus");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const ordinaryDuration = 2400;
+  const milestoneDuration = 4400;
+  const confettiColors = ["#ec4899", "#f59e0b", "#10b981", "#0ea5e9", "#6366f1", "#f97316"];
   let clearTimer;
+  let milestoneVisible = false;
 
   // Each set traces a different shape. The two milestone tracks use different paths.
   const totalEffects = {
@@ -36,8 +40,42 @@ const quizCelebrations = (() => {
 
   function clear() {
     window.clearTimeout(clearTimer);
+    milestoneVisible = false;
     layer.replaceChildren();
     status.textContent = "";
+  }
+
+  function addConfetti(burst, points, color, spin, milestone) {
+    const count = milestone ? 28 : 16;
+    const spread = Math.min(1.75, layer.clientWidth / 300);
+    const colorOffset = Math.floor(Math.random() * confettiColors.length);
+    for (let i = 0; i < count; i++) {
+      const [x, y] = points[i % points.length];
+      const piece = document.createElement("span");
+      piece.className = "quiz-celebration-confetti";
+      piece.style.backgroundColor = i % 5 === 0
+        ? color
+        : confettiColors[(colorOffset + i) % confettiColors.length];
+      if (i % 3 === 0) piece.classList.add("quiz-celebration-confetti-dot");
+      burst.append(piece);
+
+      const horizontal = Math.round((x * (1.1 + Math.random() * .5) + (Math.random() - .5) * 60) * spread);
+      const rise = Math.round(Math.min(-20, y - 28 - Math.random() * 35));
+      const fall = Math.round((milestone ? 120 : 65) + Math.random() * 65);
+      const rotation = (i % 2 === 0 ? 1 : -1) * (225 + Math.abs(spin));
+      const delay = milestone && i >= count / 2 ? 540 + i * 18 : i * 13;
+      piece.animate([
+        { opacity: 0, transform: "translate(0, 0) scale(.45)", easing: "cubic-bezier(.1,.7,.25,1)" },
+        { opacity: 1, offset: .08 },
+        { opacity: 1, transform: `translate(${horizontal}px, ${rise}px) rotate(${rotation / 2}deg)`, offset: .28 },
+        { opacity: 1, offset: .75 },
+        { opacity: 0, transform: `translate(${Math.round(horizontal * 1.16)}px, ${fall}px) rotate(${rotation}deg) scale(.75)` }
+      ], {
+        duration: (milestone ? 2450 : 1450) + Math.random() * 280,
+        delay,
+        fill: "both"
+      });
+    }
   }
 
   function addBurst(label, effect, milestone, track) {
@@ -54,12 +92,24 @@ const quizCelebrations = (() => {
     layer.append(burst);
     if (reducedMotion.matches || typeof badge.animate !== "function") return;
 
+    const duration = milestone ? milestoneDuration : ordinaryDuration;
     badge.animate([
-      { opacity: 0, transform: "translateY(8px) scale(.92)" },
-      { opacity: 1, transform: "translateY(0) scale(1)", offset: .18 },
-      { opacity: 1, transform: "translateY(0) scale(1)", offset: .84 },
-      { opacity: 0, transform: "translateY(-5px) scale(1)" }
-    ], { duration: milestone ? 1700 : 850, easing: "ease-out", fill: "both" });
+      { opacity: 0, transform: "translateY(6px) scale(.94)" },
+      { opacity: 1, transform: "translateY(0) scale(1)", offset: .09 },
+      { opacity: 1, transform: "translateY(0) scale(1)", offset: .88 },
+      { opacity: 0, transform: "translateY(-4px) scale(1)" }
+    ], { duration, easing: "ease-out", fill: "both" });
+
+    if (milestone) {
+      const ring = document.createElement("span");
+      ring.className = "quiz-celebration-ring";
+      burst.append(ring);
+      ring.animate([
+        { opacity: .75, transform: "translate(-50%, -50%) scale(.3)" },
+        { opacity: 0, transform: "translate(-50%, -50%) scale(5)" }
+      ], { duration: 1000, easing: "ease-out", fill: "both" });
+    }
+    addConfetti(burst, points, color, spin, milestone);
 
     for (const [index, [x, y]] of points.entries()) {
       const particle = document.createElement("span");
@@ -69,9 +119,9 @@ const quizCelebrations = (() => {
       particle.animate([
         { opacity: 0, transform: "translate(-50%, -50%) scale(.3)" },
         { opacity: .95, offset: .22 },
-        { opacity: 0, transform: `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${spin}deg) scale(.7)` }
+        { opacity: 0, transform: `translate(-50%, -50%) translate(${x * 1.35}px, ${y * 1.25}px) rotate(${spin}deg) scale(.7)` }
       ], {
-        duration: milestone ? 900 : 560,
+        duration: milestone ? 1600 : 1050,
         delay: index * stagger,
         easing: "cubic-bezier(.18,.72,.37,1)",
         fill: "both"
@@ -80,26 +130,36 @@ const quizCelebrations = (() => {
   }
 
   function show(totalCorrect, streak) {
+    const totalEffect = totalEffects[totalCorrect];
+    const streakEffect = streakEffects[streak];
+    if (milestoneVisible && !totalEffect && !streakEffect) return;
+
     clear();
     const announcements = [];
-    if (totalEffects[totalCorrect]) {
+    if (totalEffect) {
       const label = `${totalCorrect} correct this quiz!`;
       announcements.push(label);
-      addBurst(label, totalEffects[totalCorrect], true, "total");
+      addBurst(label, totalEffect, true, "total");
     }
-    if (streakEffects[streak]) {
+    if (streakEffect) {
       const label = `${streak} in a row!`;
       announcements.push(label);
-      addBurst(label, streakEffects[streak], true, "streak");
+      addBurst(label, streakEffect, true, "streak");
     }
-    if (announcements.length) {
+
+    milestoneVisible = announcements.length > 0;
+    if (milestoneVisible) {
       status.textContent = announcements.join(" ");
-    } else {
+    } else if (!reducedMotion.matches) {
       const randomEffect = ordinaryEffects[Math.floor(Math.random() * ordinaryEffects.length)];
-      if (!reducedMotion.matches) addBurst("Correct!", randomEffect, false, "correct");
+      addBurst("Correct!", randomEffect, false, "correct");
     }
-    clearTimer = window.setTimeout(clear, announcements.length ? 1750 : 900);
+    clearTimer = window.setTimeout(clear, milestoneVisible ? milestoneDuration : ordinaryDuration);
   }
 
-  return { clear, show };
+  function clearOrdinary() {
+    if (!milestoneVisible) clear();
+  }
+
+  return { clear, clearOrdinary, show };
 })();

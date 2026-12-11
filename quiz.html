@@ -30,14 +30,14 @@
     #celebrations {
       position: fixed;
       z-index: 60;
-      top: clamp(4.5rem, 13dvh, 8rem);
-      inset-inline: 0;
+      inset: 0;
       display: grid;
+      align-content: start;
       justify-items: center;
       gap: .4rem;
+      padding-top: clamp(4.5rem, 13dvh, 8rem);
       pointer-events: none;
-      overflow: clip;
-      overflow-clip-margin: 85px;
+      overflow: hidden;
     }
     .quiz-celebration {
       position: relative;
@@ -57,12 +57,32 @@
       font-weight: 700;
       box-shadow: 0 3px 12px rgb(15 23 42 / .14);
     }
-    .quiz-celebration-particle {
+    .quiz-celebration-particle,
+    .quiz-celebration-confetti,
+    .quiz-celebration-ring {
       position: absolute;
       top: 50%;
       left: 50%;
-      font-size: 1.25rem;
+    }
+    .quiz-celebration-particle {
+      font-size: 1.4rem;
       line-height: 1;
+    }
+    .quiz-celebration-confetti {
+      width: .38rem;
+      height: .74rem;
+      border-radius: 2px;
+    }
+    .quiz-celebration-confetti-dot {
+      width: .46rem;
+      height: .46rem;
+      border-radius: 50%;
+    }
+    .quiz-celebration-ring {
+      width: 3rem;
+      height: 3rem;
+      border: 2px solid currentColor;
+      border-radius: 50%;
     }
   </style>
 </head>
@@ -1950,7 +1970,7 @@
 
       const metrics = calculateCurrentMetrics();
       if (isCorrect) quizCelebrations.show(metrics.correctCount, state.streak);
-      else quizCelebrations.clear();
+      else quizCelebrations.clearOrdinary();
 
       if (question.feedback) {
         document.getElementById("rationaleBox").scrollIntoView({ block: "start" });
