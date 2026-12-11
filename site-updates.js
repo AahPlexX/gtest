@@ -8,7 +8,7 @@
   } catch {} // Keep updates usable when browser storage is unavailable.
 
   let availableRelease;
-  let checkingRelease = false;
+  let pendingCheck;
 
   function saveUpdateSession() {
     try {
@@ -16,9 +16,10 @@
     } catch {} // The in-memory decision still applies until navigation.
   }
 
-  function showAvailableUpdate() {
+  function showAvailableUpdate(includeDismissed = false) {
     if (!availableRelease || updateSession.applied || updateDialog.open
-      || updateSession.dismissed === availableRelease.revision || document.body.dataset.updateReady !== "true") return;
+      || (!includeDismissed && updateSession.dismissed === availableRelease.revision)
+      || document.body.dataset.updateReady !== "true") return;
 
     document.getElementById("updateVersion").textContent = `Version ${availableRelease.version}`;
     const notes = availableRelease.notes.map(note => {
@@ -30,27 +31,30 @@
     updateDialog.showModal();
   }
 
-  async function checkForUpdate() {
-    if (checkingRelease || updateSession.applied || updateDialog.open || document.hidden) return;
-
-    checkingRelease = true;
+  async function fetchRelease() {
     try {
       const manifestUrl = new URL("release.json", window.location.href);
       manifestUrl.searchParams.set("check", Date.now());
       const response = await fetch(manifestUrl, { cache: "no-store" });
-      if (!response.ok) return;
+      if (!response.ok) return false;
       const release = await response.json();
       if (typeof release.revision !== "string" || !/^[a-f0-9]{40}$/.test(release.revision)
         || typeof release.version !== "string" || !/^\d+\.\d+\.\d+$/.test(release.version) || !Array.isArray(release.notes)
-        || !release.notes.every(note => typeof note === "string")) return;
+        || !release.notes.every(note => typeof note === "string")) return false;
 
       availableRelease = release.revision === currentRevision ? undefined : release;
-      showAvailableUpdate();
+      return true;
     } catch {
-      // Keep the current app available if the deployment check fails.
-    } finally {
-      checkingRelease = false;
+      return false;
     }
+  }
+
+  async function checkForUpdate(includeDismissed = false) {
+    if (updateSession.applied || updateDialog.open || document.hidden) return false;
+    pendingCheck ||= fetchRelease().finally(() => { pendingCheck = undefined; });
+    const checked = await pendingCheck;
+    showAvailableUpdate(includeDismissed);
+    return checked;
   }
 
   function cancelUpdate() {
@@ -81,8 +85,31 @@
     link.href = url.href;
   }
 
+  const checkButton = document.getElementById("checkForUpdatesBtn");
+  const checkStatus = document.getElementById("updateCheckStatus");
+  if (checkButton) {
+    checkButton.addEventListener("click", async () => {
+      if (updateSession.applied) {
+        checkStatus.textContent = "This tab has already updated. Open the quiz in a new tab to check again.";
+        return;
+      }
+
+      checkButton.disabled = true;
+      checkStatus.textContent = "Checking for updates…";
+      const checked = await checkForUpdate(true);
+      checkButton.disabled = false;
+      if (document.body.dataset.updateReady !== "true" || updateDialog.open) {
+        checkStatus.textContent = "";
+      } else {
+        checkStatus.textContent = checked ? "You’re up to date." : "Couldn’t check for updates. Try again.";
+      }
+    });
+  }
+
   checkForUpdate();
   window.setInterval(checkForUpdate, 60_000);
-  document.addEventListener("visibilitychange", checkForUpdate);
-  document.addEventListener("quiz:view-changed", showAvailableUpdate);
+  document.addEventListener("visibilitychange", () => checkForUpdate());
+  document.addEventListener("quiz:view-changed", () => {
+    if (document.body.dataset.updateReady === "true") checkForUpdate();
+  });
 })();

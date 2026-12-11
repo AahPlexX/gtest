@@ -102,7 +102,11 @@
 
   <!-- VIEW 1: Dashboard & Score History (Overview) - Fits in 100dvh without page scroll -->
   <div id="dashboardView" class="max-w-5xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-3 sm:py-5 flex-1 flex flex-col gap-3 sm:gap-4 min-h-0 overflow-y-auto">
-    <a data-release-link href="./" class="self-start shrink-0 text-sm font-semibold text-indigo-700 hover:underline">← All quizzes</a>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0">
+      <a data-release-link href="./" class="text-sm font-semibold text-indigo-700 hover:underline">← All quizzes</a>
+      <button id="checkForUpdatesBtn" type="button" class="px-2 py-1 text-sm font-semibold text-indigo-700 hover:underline disabled:opacity-60">Check for updates</button>
+      <p id="updateCheckStatus" role="status" class="basis-full text-right text-xs text-slate-600 empty:hidden"></p>
+    </div>
 
     <!-- Hero Launch Card -->
     <div class="bg-white rounded-xl sm:rounded-2xl border border-slate-200 p-3.5 sm:p-5 shadow-2xs shrink-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
