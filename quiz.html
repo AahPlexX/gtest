@@ -1420,6 +1420,7 @@
         title: "The Louisiana Purchase and the Corps of Discovery",
         questions: LOUISIANA_PURCHASE_QUESTIONS,
         parts: LOUISIANA_PURCHASE_PARTS,
+        previousQuestionCount: 24,
         stateKey: "louisiana_purchase_quiz_active_state_v1",
         historyKey: "louisiana_purchase_quiz_score_history_v1"
       },
@@ -1430,6 +1431,8 @@
         title: "Because of Winn-Dixie · Chapters 10–14",
         questions: WINN_DIXIE_QUESTIONS,
         parts: WINN_DIXIE_PARTS,
+        flashcards: WINN_DIXIE_FLASHCARDS,
+        previousQuestionCount: 25,
         partLabel: "Chapter",
         stateKey: "winn_dixie_10_14_active_state_v1",
         historyKey: "winn_dixie_10_14_score_history_v1"
@@ -1465,7 +1468,7 @@
       const isChapter = id === "louisiana-purchase";
       document.getElementById("chapterSources").classList.toggle("hidden", !isChapter);
       document.getElementById("chapterStudyGuide").classList.toggle("hidden", !isChapter);
-      if (id === "winn-dixie") setupFlashcards();
+      if (topic.flashcards) setupFlashcards();
       document.getElementById("navigatorDrawer").classList.add("hidden");
       renderAll();
     }
@@ -1481,7 +1484,7 @@
       const reveal = document.getElementById("flashcardReveal");
       const previous = document.getElementById("flashcardPrevious");
       const next = document.getElementById("flashcardNext");
-      let cards = topic.questions;
+      let cards = topic.flashcards;
       let index = 0;
 
       function setAnswerVisible(visible) {
@@ -1506,8 +1509,8 @@
       }
       chapter.addEventListener("change", () => {
         cards = chapter.value
-          ? topic.questions.filter(card => card.part === Number(chapter.value))
-          : topic.questions;
+          ? topic.flashcards.filter(card => card.part === Number(chapter.value))
+          : topic.flashcards;
         index = 0;
         renderCard();
       });
@@ -1549,16 +1552,17 @@
           const parsed = JSON.parse(savedState);
           if (parsed && typeof parsed.currentIndex === "number" && parsed.answers) {
             const savedOrder = parsed.questionOrder;
-            const isLegacyChapter = topic === TOPICS["louisiana-purchase"] && savedOrder?.length === 24;
+            const isPreviousLength = topic.previousQuestionCount !== undefined
+              && savedOrder?.length === topic.previousQuestionCount;
             const isValidOrder = Array.isArray(savedOrder)
-              && (savedOrder.length === topic.questions.length || isLegacyChapter)
+              && (savedOrder.length === topic.questions.length || isPreviousLength)
               && new Set(savedOrder).size === savedOrder.length
               && savedOrder.every(index => Number.isInteger(index) && index >= 0 && index < savedOrder.length);
 
             if (isValidOrder && Number.isInteger(parsed.currentIndex)
               && parsed.currentIndex >= 0 && parsed.currentIndex < savedOrder.length) {
               // Answers are keyed by display position. Keep those positions when appending new questions.
-              const questionOrder = isLegacyChapter
+              const questionOrder = isPreviousLength
                 ? [...savedOrder, ...state.questionOrder.filter(index => index >= savedOrder.length)]
                 : savedOrder;
 
@@ -1571,7 +1575,7 @@
                 questionOrder,
                 activeView: "dashboard"
               };
-              if (isLegacyChapter) saveActiveState();
+              if (isPreviousLength) saveActiveState();
             }
           }
         }
