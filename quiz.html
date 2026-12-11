@@ -31,58 +31,34 @@
       position: fixed;
       z-index: 60;
       inset: 0;
-      display: grid;
-      align-content: start;
-      justify-items: center;
-      gap: .4rem;
-      padding-top: clamp(4.5rem, 13dvh, 8rem);
       pointer-events: none;
       overflow: hidden;
     }
-    .quiz-celebration {
+    #celebrationCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #celebrationBadges {
       position: relative;
-      max-width: calc(100vw - 2rem);
-      color: var(--celebration-color);
-      text-align: center;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: .5rem;
+      padding: clamp(4.25rem, 12dvh, 7rem) .75rem 0;
     }
     .quiz-celebration-badge {
-      position: relative;
-      z-index: 1;
-      display: block;
-      padding: .42rem .9rem;
-      border: 2px solid currentColor;
-      border-radius: 1.2rem;
+      max-width: 100%;
+      padding: .45rem 1rem;
+      border: 2px solid var(--celebration-color);
+      border-radius: 1.4rem;
       background: white;
-      font-size: 1rem;
-      font-weight: 700;
-      box-shadow: 0 3px 12px rgb(15 23 42 / .14);
-    }
-    .quiz-celebration-particle,
-    .quiz-celebration-confetti,
-    .quiz-celebration-ring {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-    }
-    .quiz-celebration-particle {
-      font-size: 1.4rem;
-      line-height: 1;
-    }
-    .quiz-celebration-confetti {
-      width: .38rem;
-      height: .74rem;
-      border-radius: 2px;
-    }
-    .quiz-celebration-confetti-dot {
-      width: .46rem;
-      height: .46rem;
-      border-radius: 50%;
-    }
-    .quiz-celebration-ring {
-      width: 3rem;
-      height: 3rem;
-      border: 2px solid currentColor;
-      border-radius: 50%;
+      color: #172554;
+      text-align: center;
+      font-size: clamp(.92rem, 2.25vw, 1.18rem);
+      font-weight: 750;
+      box-shadow: 0 4px 15px rgb(15 23 42 / .16);
     }
   </style>
 </head>
@@ -436,7 +412,10 @@
     </div>
   </div>
 
-  <div id="celebrations" aria-hidden="true"></div>
+  <div id="celebrations" aria-hidden="true">
+    <canvas id="celebrationCanvas" hidden></canvas>
+    <div id="celebrationBadges"></div>
+  </div>
   <p id="celebrationStatus" class="sr-only" role="status" aria-atomic="true"></p>
 
   {% include update-dialog.html %}
